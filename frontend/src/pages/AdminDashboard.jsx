@@ -1473,8 +1473,8 @@ export default function AdminDashboard() {
             <div className="p-6 rounded-3xl glass-panel border border-orange-100/40 dark:border-slate-800 shadow-md flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="font-bold text-sm text-slate-800 dark:text-white">Grade All Devotees - {bulkBookTest.bookName}</h3>
-                  <p className="text-xs text-slate-400">Out of {bulkBookTest.totalMarks} | Passing: {bulkBookTest.passingMarks}</p>
+                  <h3 className="font-bold text-sm text-slate-800 dark:text-white">Grade Active Devotees - {bulkBookTest.bookName}</h3>
+                  <p className="text-xs text-slate-400">Out of {bulkBookTest.totalMarks} | Passing: {bulkBookTest.passingMarks} | Active members only</p>
                 </div>
                 <button onClick={() => setBulkBookTest(null)} className="text-[10px] font-bold text-slate-500 hover:text-red-500 px-2 py-1 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors">
                   Close
@@ -1486,23 +1486,27 @@ export default function AdminDashboard() {
               ) : (
                 <>
                   <div className="max-h-[28rem] overflow-y-auto flex flex-col gap-1">
-                    {bulkDevotees.map(d => (
-                      <div key={d.profileId} className="flex items-center justify-between gap-3 p-2 rounded-lg hover:bg-orange-50/50 dark:hover:bg-slate-800/50">
-                        <div className="flex flex-col">
-                          <span className="text-sm font-bold text-slate-800 dark:text-white">{d.name}</span>
-                          <span className="text-[10px] text-slate-400">{d.devoteeId}</span>
+                    {bulkDevotees.length === 0 ? (
+                      <p className="text-xs text-slate-400 italic py-4 text-center">No active devotees to grade.</p>
+                    ) : (
+                      bulkDevotees.map(d => (
+                        <div key={d.profileId} className="flex items-center justify-between gap-3 p-2 rounded-lg hover:bg-orange-50/50 dark:hover:bg-slate-800/50">
+                          <div className="flex flex-col">
+                            <span className="text-sm font-bold text-slate-800 dark:text-white">{d.name}</span>
+                            <span className="text-[10px] text-slate-400">{d.devoteeId}</span>
+                          </div>
+                          <input
+                            type="number"
+                            min="0"
+                            max={bulkBookTest.totalMarks}
+                            value={bulkEntries[d.profileId] ?? ''}
+                            onChange={e => setBulkEntries(prev => ({ ...prev, [d.profileId]: e.target.value }))}
+                            placeholder="Marks"
+                            className="w-24 p-1.5 border rounded-lg bg-transparent border-slate-200 dark:border-slate-800 text-xs text-right dark:text-white"
+                          />
                         </div>
-                        <input
-                          type="number"
-                          min="0"
-                          max={bulkBookTest.totalMarks}
-                          value={bulkEntries[d.profileId] ?? ''}
-                          onChange={e => setBulkEntries(prev => ({ ...prev, [d.profileId]: e.target.value }))}
-                          placeholder="Marks"
-                          className="w-24 p-1.5 border rounded-lg bg-transparent border-slate-200 dark:border-slate-800 text-xs text-right dark:text-white"
-                        />
-                      </div>
-                    ))}
+                      ))
+                    )}
                   </div>
                   <button
                     onClick={handleBulkSave}

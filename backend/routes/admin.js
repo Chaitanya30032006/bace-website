@@ -813,6 +813,9 @@ router.get('/book-tests/:id/scores', async (req, res) => {
     if (!bookTest) return res.status(404).json({ message: 'Book test not found' });
 
     const profiles = await prisma.devoteeProfile.findMany({
+      where: {
+        membershipInformation: { memberStatus: 'Active' }
+      },
       include: {
         user: { select: { name: true } },
         bookTestScores: { where: { bookTestId: req.params.id } }
