@@ -66,6 +66,7 @@ model User {
   notifications      Notification[]
   auditLogs          AuditLog[]
   passwordResetTokens PasswordResetToken[]
+  birthdayEmailLogs  BirthdayEmailLog[]
   additionalRoles    String[]            @default([]) @map("additional_roles")
   createdAt          DateTime            @default(now()) @map("created_at")
   updatedAt          DateTime            @updatedAt @map("updated_at")
@@ -478,6 +479,19 @@ model BookTest {
   updatedAt    DateTime        @updatedAt @map("updated_at")
 
   @@map("book_tests")
+}
+
+model BirthdayEmailLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  year      Int
+  quote     String?
+  sentAt    DateTime @default(now()) @map("sent_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, year])
+  @@index([year])
+  @@map("birthday_email_logs")
 }
 
 model BookTestScore {

@@ -20,7 +20,7 @@ export default function Navbar() {
   const [showNotifications, setShowNotifications] = useState(false);
   const { token, user } = getAuthSession();
 
-  // Dark Mode Toggle — apply on mount and on change
+  // Dark Mode Toggle - apply on mount and on change
   useEffect(() => {
     const root = document.documentElement;
     if (darkMode) {

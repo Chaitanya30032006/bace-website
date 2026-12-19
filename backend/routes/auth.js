@@ -72,8 +72,12 @@ router.post('/login', authLimiter, validate(loginSchema), async (req, res) => {
       include: { role: true }
     });
 
-    if (!user || !(await bcrypt.compare(password, user.password))) {
-      return res.status(401).json({ message: 'Invalid email or password' });
+    if (!user) {
+      return res.status(401).json({ message: 'This email does not exist' });
+    }
+
+    if (!(await bcrypt.compare(password, user.password))) {
+      return res.status(401).json({ message: 'Invalid password' });
     }
 
     if (user.role.name !== 'Admin') {

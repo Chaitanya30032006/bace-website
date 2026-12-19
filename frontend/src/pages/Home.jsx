@@ -182,7 +182,7 @@ export default function Home() {
           <div className="text-center mb-6">
             <p className="text-xl italic font-bold leading-relaxed mb-1">jīve dayā nāme ruci vaiṣṇava sevana</p>
             <p className="text-xl italic font-bold leading-relaxed mb-4">ihā chāra dharma nāhi śuna sanātana</p>
-            <p className="text-base font-semibold leading-relaxed mb-4">"Hear, Sanātana! Kindness to all living beings, taste for the holy name, and service to Vaiṣṇavas—apart from these there is no other religion."</p>
+            <p className="text-base font-semibold leading-relaxed mb-4">"Hear, Sanātana! Kindness to all living beings, taste for the holy name, and service to Vaiṣṇavas, apart from these there is no other religion."</p>
             <p className="text-sm leading-relaxed text-orange-100">When one has a taste for the holy name, one develops more compassion for the jīvas. When one becomes free from offenses to the Vaiṣṇavas, offenses rooted in envy, hatred, and false competition, the spirit of rendering genuine service to the Vaiṣṇavas awakens.</p>
           </div>
           </div>

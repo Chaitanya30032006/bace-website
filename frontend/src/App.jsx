@@ -22,7 +22,7 @@ const PageLoader = () => (
 );
 
 export default function App() {
-  // Stable snapshot Ã¢â‚¬â€ avoids re-read on every render that causes Navigate loop warning
+  // Stable snapshot - avoids re-read on every render that causes Navigate loop warning
   const { token, user } = useMemo(() => getAuthSession(), []);
 
   return (
@@ -59,16 +59,8 @@ export default function App() {
               } 
             />
 
-            <Route
-              path="/forgot-password"
-              element={
-                token ? (
-                  user?.role === 'Admin' ? <Navigate to="/admin" replace /> : <Navigate to="/dashboard" replace />
-                ) : (
-                  <ForgotPassword />
-                )
-              }
-            />
+            {/* Public even when logged in so emailed reset links still work */}
+            <Route path="/forgot-password" element={<ForgotPassword />} />
 
             {/* Protected Devotee Portal */}
             <Route 

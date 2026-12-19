@@ -2,10 +2,11 @@ import React from 'react';
 const { useState, useEffect } = React;
 import { 
   User, ShieldAlert, Award, BookOpen, MapPin, 
-  Users, GraduationCap, Heart, Briefcase, Plus, Trash2, Edit2, Check, X, ClipboardList, Activity, Lock, Clock, IndianRupee, Plane, Cake 
+  Users, GraduationCap, Heart, Briefcase, Plus, Trash2, Edit2, Check, X, ClipboardList, Activity, Lock, Clock, IndianRupee, Plane, Cake, Download, ChevronLeft, ChevronRight
 } from 'lucide-react';
 
 import { API_BASE, apiUrl } from '../config/api';
+import { downloadDevoteeProfile } from '../lib/downloadProfile';
 const DEFAULT_AVATAR = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=60';
 
 const emptyAddress = (type) => ({
@@ -79,6 +80,7 @@ export default function Dashboard() {
   const [birthdayCalMonth, setBirthdayCalMonth] = useState(new Date().getMonth() + 1);
   const [birthdayCalData, setBirthdayCalData] = useState([]);
   const [loadingBirthdays, setLoadingBirthdays] = useState(false);
+  const [downloadingProfile, setDownloadingProfile] = useState(false);
 
   // Accountant: manage others' payments
   const [accDevotees, setAccDevotees] = useState([]);
@@ -654,7 +656,7 @@ export default function Dashboard() {
             <X className="h-4 w-4" />
           </button>
           <div className="flex items-center gap-3 mb-2">
-            <span className="text-2xl">ðŸŽ‚</span>
+            <Cake className="h-5 w-5 text-pink-600" />
             <h3 className="font-extrabold text-sm text-pink-700 dark:text-pink-400">Today's Birthday{todayBirthdays.length > 1 ? 's' : ''}!</h3>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -668,7 +670,7 @@ export default function Dashboard() {
               </div>
             ))}
           </div>
-          <p className="text-[10px] text-pink-600/70 dark:text-pink-400/50 mt-2 font-medium">Hare Krishna! Wishing a wonderful birthday ðŸ™</p>
+          <p className="text-[10px] text-pink-600/70 dark:text-pink-400/50 mt-2 font-medium">Hare Krishna! Wishing a wonderful birthday.</p>
         </div>
       )}
       
@@ -705,6 +707,25 @@ export default function Dashboard() {
             )}
           </div>
         </div>
+
+        <button
+          onClick={async () => {
+            if (!profileData?.id) return;
+            try {
+              setDownloadingProfile(true);
+              await downloadDevoteeProfile(profileData.id, `${profileData.devoteeId || 'devotee'}-profile`);
+            } catch (err) {
+              setError(err.message || 'Failed to download profile');
+            } finally {
+              setDownloadingProfile(false);
+            }
+          }}
+          disabled={downloadingProfile || !profileData?.id}
+          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-saffron-600 hover:bg-saffron-700 text-white font-bold text-xs shadow-sm disabled:opacity-50"
+        >
+          <Download className="h-4 w-4" />
+          {downloadingProfile ? 'Downloading...' : 'Download Profile'}
+        </button>
 
         {/* Completion Circular Percentage Indicator */}
         <div className="flex items-center gap-4 bg-orange-50/40 dark:bg-slate-800/40 py-2.5 px-4 rounded-2xl border border-orange-100/30 dark:border-slate-800/50">
@@ -1210,7 +1231,7 @@ export default function Dashboard() {
                     <p className={`text-lg font-extrabold ${
                       paymentSummary.depositPaid ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
                     }`}>
-                      {paymentSummary.depositPaid ? `âœ“ ₹${paymentSummary.depositAmount || 0}` : 'Not Paid'}
+                      {paymentSummary.depositPaid ? `Paid: Rs ${paymentSummary.depositAmount || 0}` : 'Not Paid'}
                     </p>
                     {paymentSummary.depositRemarks && (
                       <span className="text-[9px] text-slate-400">{paymentSummary.depositRemarks}</span>
@@ -1264,7 +1285,7 @@ export default function Dashboard() {
                               <span className={`text-xs font-extrabold mt-0.5 ${
                                 isFuture ? 'text-slate-400' : isPaid ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
                               }`}>
-                                {isFuture ? 'â€”' : isPaid ? 'âœ“ Paid' : 'âœ— Unpaid'}
+                                {isFuture ? '-' : isPaid ? 'Paid' : 'Unpaid'}
                               </span>
                               {!isFuture && (
                                 <>
@@ -1363,7 +1384,7 @@ export default function Dashboard() {
                           }`}>{leave.status}</span>
                         </div>
                         <span className="text-slate-400">
-                          {new Date(leave.fromDate).toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' })} â€” {new Date(leave.toDate).toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                          {new Date(leave.fromDate).toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' })} - {new Date(leave.toDate).toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' })}
                         </span>
                         {leave.reason && <span className="text-slate-500 italic">{leave.reason}</span>}
                       </div>
@@ -1403,7 +1424,7 @@ export default function Dashboard() {
               <div className="flex flex-col gap-1 p-4 rounded-2xl bg-orange-50/30 dark:bg-slate-900/30 border border-orange-100/30 dark:border-slate-800">
                 <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">Approved By</span>
                 <span className="font-extrabold text-slate-800 dark:text-white text-base">
-                  {profileData?.approvedByName || 'â€”'}
+                  {profileData?.approvedByName || '-'}
                 </span>
               </div>
             </div>
@@ -1533,8 +1554,8 @@ export default function Dashboard() {
                         const passed = score.marksObtained >= threshold;
                         return (
                           <tr key={score.id} className="border-b border-slate-100 dark:border-slate-800 last:border-0 hover:bg-orange-50/10 dark:hover:bg-slate-900/10">
-                            <td className="py-3 px-4 font-semibold text-slate-700 dark:text-slate-300">{score.bookName || 'â€”'}</td>
-                            <td className="py-3 px-4 text-center text-slate-500">{score.totalMarks ?? 'â€”'}</td>
+                            <td className="py-3 px-4 font-semibold text-slate-700 dark:text-slate-300">{score.bookName || '-'}</td>
+                            <td className="py-3 px-4 text-center text-slate-500">{score.totalMarks ?? '-'}</td>
                             <td className="py-3 px-4 text-center font-bold text-saffron-700 dark:text-saffron-400">{score.marksObtained}</td>
                             <td className="py-3 px-4 text-center font-bold text-emerald-600 dark:text-emerald-400">{pct}%</td>
                             <td className="py-3 px-4 text-center">
@@ -1557,13 +1578,13 @@ export default function Dashboard() {
               <div className="flex items-center justify-between">
                 <p className="text-xs text-slate-400">Birthdays of fellow devotees this month</p>
                 <div className="flex items-center gap-2">
-                  <button onClick={() => setBirthdayCalMonth(m => m <= 1 ? 12 : m - 1)} className="p-1.5 rounded-lg hover:bg-orange-50 dark:hover:bg-slate-800 text-slate-500 transition-colors text-sm font-bold">&lt;</button>
+                  <button onClick={() => setBirthdayCalMonth(m => m <= 1 ? 12 : m - 1)} className="p-1.5 rounded-lg hover:bg-orange-50 dark:hover:bg-slate-800 text-slate-500 transition-colors" aria-label="Previous month"><ChevronLeft className="h-4 w-4" /></button>
                   <select value={birthdayCalMonth} onChange={e => setBirthdayCalMonth(parseInt(e.target.value))} className="p-2 border rounded-xl bg-transparent border-slate-200 dark:border-slate-800 text-xs font-bold dark:text-white">
                     {['January','February','March','April','May','June','July','August','September','October','November','December'].map((name, i) => (
                       <option key={i+1} value={i+1}>{name}</option>
                     ))}
                   </select>
-                  <button onClick={() => setBirthdayCalMonth(m => m >= 12 ? 1 : m + 1)} className="p-1.5 rounded-lg hover:bg-orange-50 dark:hover:bg-slate-800 text-slate-500 transition-colors text-sm font-bold">&gt;</button>
+                  <button onClick={() => setBirthdayCalMonth(m => m >= 12 ? 1 : m + 1)} className="p-1.5 rounded-lg hover:bg-orange-50 dark:hover:bg-slate-800 text-slate-500 transition-colors" aria-label="Next month"><ChevronRight className="h-4 w-4" /></button>
                 </div>
               </div>
 
@@ -1605,9 +1626,8 @@ export default function Dashboard() {
 
               {/* Rent (Laxmi) overview */}
               {rentOverview && (() => {
-                const selected = rentOverview.monthly.find(m => m.year === rentOverviewYear && m.month === rentOverviewMonth);
-                const collected = selected?.totalCollected || 0;
-                const paidCount = selected?.paidCount || 0;
+                const collected = rentOverview.selectedCollected || 0;
+                const paidCount = rentOverview.selectedPaidCount || 0;
                 const openDevotee = (id) => {
                   const d = accDevotees.find(x => x.id === id);
                   if (d) { setAccSelectedProfile(d); fetchAccPayments(d.id); }
@@ -1653,12 +1673,12 @@ export default function Dashboard() {
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div className="p-3 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/60 dark:bg-blue-900/20">
-                        <span className="text-[9px] font-bold uppercase text-slate-500">Total Rent Due â€” {monthLabel} {rentOverviewYear}</span>
+                        <span className="text-[9px] font-bold uppercase text-slate-500">Total Rent Due - {monthLabel} {rentOverviewYear}</span>
                         <p className="text-lg font-extrabold text-blue-600">₹{rentOverview.selectedExpected.toLocaleString('en-IN')}</p>
                         <span className="text-[9px] text-slate-400">Sum of rent amounts for {rentOverview.selectedDevoteeCount} active devotee(s)</span>
                       </div>
                       <div className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-900/20">
-                        <span className="text-[9px] font-bold uppercase text-slate-500">Actually Paid â€” {monthLabel} {rentOverviewYear}</span>
+                        <span className="text-[9px] font-bold uppercase text-slate-500">Actually Paid - {monthLabel} {rentOverviewYear}</span>
                         <p className="text-lg font-extrabold text-emerald-600">₹{collected.toLocaleString('en-IN')}</p>
                         <span className="text-[9px] text-slate-400">{paidCount} / {rentOverview.selectedDevoteeCount} devotees paid</span>
                       </div>
@@ -1737,7 +1757,7 @@ export default function Dashboard() {
                       </div>
                     </div>
                     <button onClick={() => { setAccSelectedProfile(null); setAccPayments([]); setAccPaySummary(null); }} className="text-[10px] font-bold text-slate-500 hover:text-red-500 px-2 py-1 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors">
-                      âœ• Close
+                      Close
                     </button>
                   </div>
 
@@ -1771,7 +1791,7 @@ export default function Dashboard() {
                       }}
                       className="text-[10px] px-3 py-1.5 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 font-bold"
                     >
-                      {accPaySummary?.depositPaid ? `âœ“ Deposit ₹${accPaySummary.depositAmount}` : 'Mark Deposit Paid'}
+                      {accPaySummary?.depositPaid ? `Deposit paid: Rs ${accPaySummary.depositAmount}` : 'Mark Deposit Paid'}
                     </button>
                   </div>
 
@@ -1808,7 +1828,7 @@ export default function Dashboard() {
                             >
                               <span className="text-[9px] font-bold text-slate-500">{monthName}</span>
                               <span className={`text-[10px] font-extrabold ${isFuture ? 'text-slate-400' : isPaid ? 'text-emerald-600' : 'text-rose-600'}`}>
-                                {isFuture ? 'â€”' : isPaid ? 'âœ“ Paid' : 'âœ— Due'}
+                                {isFuture ? '-' : isPaid ? 'Paid' : 'Due'}
                               </span>
                               {!isFuture && (
                                 <>

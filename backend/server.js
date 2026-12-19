@@ -7,6 +7,7 @@ require('dotenv').config();
 
 const prisma = require('./lib/prisma');
 const { repairMissingProfiles } = require('./lib/profileHelpers');
+const { startBirthdayEmailJob } = require('./utils/birthdayEmails');
 const { apiLimiter } = require('./middleware/rateLimit');
 
 const authRoutes = require('./routes/auth');
@@ -109,6 +110,7 @@ const startServer = async () => {
 
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`Server is running on port ${PORT}`);
+      startBirthdayEmailJob();
     });
   } catch (error) {
     console.error('Unable to connect to PostgreSQL or start the server:', error);

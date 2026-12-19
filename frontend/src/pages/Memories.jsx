@@ -81,7 +81,7 @@ export default function Memories() {
     return albumMatch && yearMatch && searchMatch;
   });
 
-  // Group photos by year → albums for the "All" view
+  // Group photos by year > albums for the "All" view
   const photosByYear = albumYears.reduce((acc, year) => {
     const yearPhotos = photos.filter(p => p.album && String(p.album.year) === year);
     if (yearPhotos.length > 0) acc[year] = yearPhotos;
@@ -473,12 +473,12 @@ export default function Memories() {
                   <p className="text-sm font-semibold text-slate-400">No approved photos in this category yet.</p>
                 </div>
               ) : selectedAlbum !== 'All' ? (
-                // Specific album selected — flat grid
+                // Specific album selected - flat grid
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
                   {filteredPhotos.map(photo => <PhotoCard key={photo.id} photo={photo} />)}
                 </div>
               ) : (
-                // All albums in the year — grouped by album
+                // All albums in the year - grouped by album
                 <div className="flex flex-col gap-8">
                   {groupByAlbum(filteredPhotos).map(({ album, photos: albumPhotos }) => (
                     <div key={album?.title || 'unknown'}>
@@ -495,7 +495,7 @@ export default function Memories() {
                 </div>
               )
             ) : (
-              // "All" view — grouped by year, then by album
+              // "All" view - grouped by year, then by album
               Object.keys(photosByYear).length === 0 ? (
                 <div className="p-12 text-center border-2 border-dashed border-orange-100 dark:border-slate-800 rounded-3xl flex flex-col items-center gap-3">
                   <Image className="h-10 w-10 text-slate-300" />

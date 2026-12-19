@@ -1,11 +1,12 @@
 import React from 'react';
-const { useState, useEffect } = React;
+const { useState, useEffect, useRef } = React;
 import { 
   Users, Image, Award, Check, X, ShieldAlert, 
-  Search, Trash2, Calendar, Eye, Download, FileText, ChevronRight, Activity, ArrowUpDown, ArrowUp, ArrowDown, Lock, Cake
+  Search, Trash2, Calendar, Eye, Download, FileText, ChevronRight, ChevronLeft, ChevronDown, Activity, ArrowUpDown, ArrowUp, ArrowDown, Lock, Cake
 } from 'lucide-react';
 import { API_BASE, apiUrl } from '../config/api';
 import DevoteeDetail from '../components/DevoteeDetail';
+import { downloadDevoteeProfile } from '../lib/downloadProfile';
 
 const TabButton = ({ active, onClick, children }) => (
   <button
@@ -51,12 +52,28 @@ export default function AdminDashboard() {
   
   // Devotee detail view
   const [selectedDevoteeId, setSelectedDevoteeId] = useState(null);
+  const [downloadingId, setDownloadingId] = useState(null);
+  const [listSearch, setListSearch] = useState('');
+  const [listSortField, setListSortField] = useState('name');
+  const [listSortOrder, setListSortOrder] = useState('asc');
+  const [manageMenuOpen, setManageMenuOpen] = useState(false);
+  const manageMenuRef = useRef(null);
+  const [listSortMenuOpen, setListSortMenuOpen] = useState(false);
+  const listSortMenuRef = useRef(null);
+  const listSortOptions = [
+    { value: 'name', label: 'Name' },
+    { value: 'devoteeId', label: 'BACE ID' },
+    { value: 'mobile', label: 'Phone No' },
+    { value: 'email', label: 'Email ID' },
+    { value: 'dob', label: 'DOB' },
+    { value: 'dateJoined', label: 'Date of Joining BACE' }
+  ];
 
   // Sort state for devotee directory
   const [sortField, setSortField] = useState('dateJoined');
   const [sortOrder, setSortOrder] = useState('desc');
 
-  // New Album creation state Ã¢â‚¬â€ removed (managed from Memories page)
+  // New Album creation state - removed (managed from Memories page)
 
   const fetchAdminData = async () => {
     try {
@@ -101,6 +118,46 @@ export default function AdminDashboard() {
   useEffect(() => {
     fetchAdminData();
   }, [token]);
+
+  useEffect(() => {
+    if (!manageMenuOpen) return;
+    const handlePointer = (event) => {
+      if (manageMenuRef.current && !manageMenuRef.current.contains(event.target)) {
+        setManageMenuOpen(false);
+      }
+    };
+    const handleKey = (event) => {
+      if (event.key === 'Escape') setManageMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointer);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handlePointer);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [manageMenuOpen]);
+
+  useEffect(() => {
+    if (!listSortMenuOpen) return;
+    const handlePointer = (event) => {
+      if (listSortMenuRef.current && !listSortMenuRef.current.contains(event.target)) {
+        setListSortMenuOpen(false);
+      }
+    };
+    const handleKey = (event) => {
+      if (event.key === 'Escape') setListSortMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointer);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handlePointer);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [listSortMenuOpen]);
+
+  useEffect(() => {
+    setListSortMenuOpen(false);
+  }, [activeSubTab]);
 
   useEffect(() => {
     const headers = { Authorization: `Bearer ${token}` };
@@ -204,7 +261,7 @@ export default function AdminDashboard() {
     }
   };
 
-  // Handle Create Album Ã¢â‚¬â€ removed (managed from Memories page)
+  // Handle Create Album - removed (managed from Memories page)
 
   // Handle Edit Request Action (Approve / Reject)
   const handleEditRequestAction = async (id, action) => {
@@ -235,6 +292,79 @@ export default function AdminDashboard() {
     } catch (err) {
       console.error(err);
     }
+  };
+
+  const handleDownloadProfile = async (dev, event) => {
+    event?.stopPropagation();
+    try {
+      setDownloadingId(dev.id);
+      await downloadDevoteeProfile(dev.id, `${dev.devoteeId || 'devotee'}-profile`);
+    } catch (err) {
+      alert(err.message || 'Failed to download profile');
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  const formatListDate = (value) => {
+    if (!value) return '-';
+    return new Date(value).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  };
+
+  const compareText = (a, b) => String(a || '').toLowerCase().localeCompare(String(b || '').toLowerCase());
+  const compareDate = (a, b, direction) => {
+    const timeA = a ? new Date(a).getTime() : null;
+    const timeB = b ? new Date(b).getTime() : null;
+    if (timeA == null && timeB == null) return 0;
+    if (timeA == null) return 1;
+    if (timeB == null) return -1;
+    return (timeA - timeB) * direction;
+  };
+
+  const devoteeContactList = devotees
+    .filter(dev => {
+      const q = listSearch.trim().toLowerCase();
+      if (!q) return true;
+      return [dev.user?.name, dev.devoteeId, dev.user?.mobile, dev.user?.email]
+        .filter(Boolean)
+        .some(val => String(val).toLowerCase().includes(q));
+    })
+    .sort((a, b) => {
+      const direction = listSortOrder === 'asc' ? 1 : -1;
+      switch (listSortField) {
+        case 'devoteeId':
+          return direction * (
+            (parseInt((a.devoteeId || '').replace(/\D/g, ''), 10) || 0)
+            - (parseInt((b.devoteeId || '').replace(/\D/g, ''), 10) || 0)
+          );
+        case 'mobile':
+          return direction * compareText(a.user?.mobile, b.user?.mobile);
+        case 'email':
+          return direction * compareText(a.user?.email, b.user?.email);
+        case 'dob':
+          return compareDate(a.dob, b.dob, direction);
+        case 'dateJoined':
+          return compareDate(a.dateJoined, b.dateJoined, direction);
+        case 'name':
+        default:
+          return direction * compareText(a.user?.name, b.user?.name);
+      }
+    });
+
+  const toggleListSort = (field) => {
+    if (listSortField === field) {
+      setListSortOrder(prev => prev === 'asc' ? 'desc' : 'asc');
+    } else {
+      setListSortField(field);
+      setListSortOrder('asc');
+    }
+  };
+
+  const ListSortIcon = ({ field }) => {
+    if (listSortField !== field) return <ArrowUpDown className="h-3 w-3 ml-1 opacity-30" />;
+    return listSortOrder === 'asc'
+      ? <ArrowUp className="h-3 w-3 ml-1 text-saffron-600" />
+      : <ArrowDown className="h-3 w-3 ml-1 text-saffron-600" />;
   };
 
   // Export devotee database to CSV (server-side full export)
@@ -380,7 +510,7 @@ export default function AdminDashboard() {
             <X className="h-4 w-4" />
           </button>
           <div className="flex items-center gap-3 mb-2">
-            <span className="text-2xl">Ã°Å¸Å½â€š</span>
+            <Cake className="h-5 w-5 text-pink-600" />
             <h3 className="font-extrabold text-sm text-pink-700 dark:text-pink-400">Today's Birthday{todayBirthdays.length > 1 ? 's' : ''}!</h3>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -394,7 +524,7 @@ export default function AdminDashboard() {
               </div>
             ))}
           </div>
-          <p className="text-[10px] text-pink-600/70 dark:text-pink-400/50 mt-2 font-medium">Hare Krishna! Wishing a wonderful birthday Ã°Å¸â„¢Â</p>
+          <p className="text-[10px] text-pink-600/70 dark:text-pink-400/50 mt-2 font-medium">Hare Krishna! Wishing a wonderful birthday.</p>
         </div>
       )}
 
@@ -442,6 +572,9 @@ export default function AdminDashboard() {
         <TabButton active={activeSubTab === 'directory'} onClick={() => setActiveSubTab('directory')}>
           Devotee Directory ({devotees.length})
         </TabButton>
+        <TabButton active={activeSubTab === 'devoteeList'} onClick={() => setActiveSubTab('devoteeList')}>
+          Devotee List ({devotees.length})
+        </TabButton>
         <TabButton active={activeSubTab === 'leaves'} onClick={() => setActiveSubTab('leaves')}>
           Leave Requests{leaveRequests.length > 0 ? ` (${leaveRequests.length})` : ''}
         </TabButton>
@@ -460,7 +593,7 @@ export default function AdminDashboard() {
           Birthday Calendar
         </TabButton>
 
-        {/* Grouped "manage list" tabs collapsed into one dropdown to reduce clutter */}
+        {/* Custom dropdown so Manage Lists matches the tab UI in light and dark mode */}
         {(() => {
           const manageTabs = [
             { key: 'serviceRoles', label: 'Service Roles' },
@@ -469,15 +602,46 @@ export default function AdminDashboard() {
             { key: 'bookTests', label: `Book Tests${bookTestsList.length > 0 ? ` (${bookTestsList.length})` : ''}` }
           ];
           const isManageActive = manageTabs.some(t => t.key === activeSubTab);
+          const activeManageLabel = manageTabs.find(t => t.key === activeSubTab)?.label;
           return (
-            <select
-              value={isManageActive ? activeSubTab : ''}
-              onChange={e => e.target.value && setActiveSubTab(e.target.value)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${isManageActive ? 'bg-saffron-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 bg-transparent hover:bg-orange-50/50 dark:hover:bg-slate-900/50'}`}
-            >
-              <option value="" disabled>Manage Lists...</option>
-              {manageTabs.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
-            </select>
+            <div className="relative" ref={manageMenuRef}>
+              <button
+                type="button"
+                onClick={() => setManageMenuOpen(open => !open)}
+                aria-expanded={manageMenuOpen}
+                aria-haspopup="listbox"
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${isManageActive || manageMenuOpen ? 'bg-saffron-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-orange-50/50 dark:hover:bg-slate-900/50'}`}
+              >
+                {activeManageLabel || 'Manage Lists'}
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${manageMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {manageMenuOpen && (
+                <div
+                  role="listbox"
+                  className="absolute left-0 top-full z-50 mt-2 min-w-[210px] overflow-hidden rounded-xl border border-orange-100 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+                >
+                  {manageTabs.map(t => (
+                    <button
+                      key={t.key}
+                      type="button"
+                      role="option"
+                      aria-selected={activeSubTab === t.key}
+                      onClick={() => {
+                        setActiveSubTab(t.key);
+                        setManageMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center px-4 py-2.5 text-left text-xs font-bold transition-colors ${
+                        activeSubTab === t.key
+                          ? 'bg-saffron-600 text-white'
+                          : 'text-slate-700 hover:bg-orange-50 dark:text-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           );
         })()}
       </div>
@@ -626,24 +790,182 @@ export default function AdminDashboard() {
                       <tr key={dev.id} onClick={() => setSelectedDevoteeId(dev.id)} className="border-b border-orange-50/10 dark:border-slate-800/40 hover:bg-orange-50/10 dark:hover:bg-slate-900/10 cursor-pointer">
                         <td className="py-3 font-bold text-saffron-700 dark:text-saffron-400 text-xs">{dev.devoteeId}</td>
                         <td className="py-3 text-slate-800 dark:text-white font-semibold">{dev.user?.name}</td>
-                        <td className="py-3 text-slate-500 text-xs">{dev.dateJoined ? new Date(dev.dateJoined).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Ã¢â‚¬â€'}</td>
+                        <td className="py-3 text-slate-500 text-xs">{dev.dateJoined ? new Date(dev.dateJoined).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'}</td>
                         <td className="py-3 text-slate-400 text-xs">{(dev.serviceRoles || []).join(', ') || dev.memberType}</td>
                         <td className="py-3 text-xs"><span className={`font-bold ${dev.memberStatus === 'Active' ? 'text-green-600' : 'text-red-500'}`}>{dev.memberStatus}</span></td>
                         <td className="py-3 text-xs"><span className={`font-bold ${dev.durationType === 'Temporary' ? 'text-amber-600' : 'text-slate-500'}`}>{dev.durationType || 'Permanent'}</span></td>
                         <td className="py-3 text-right flex justify-end gap-1.5">
                           <button 
-                            onClick={() => setSelectedDevoteeId(dev.id)} 
+                            onClick={(e) => { e.stopPropagation(); setSelectedDevoteeId(dev.id); }} 
                             className="p-1.5 rounded-lg text-slate-400 hover:text-saffron-600 hover:bg-orange-50 dark:hover:bg-saffron-950/20 transition-colors"
                             title="View full profile"
                           >
                             <Eye className="h-4 w-4" />
                           </button>
+                          <button
+                            onClick={(e) => handleDownloadProfile(dev, e)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 transition-colors"
+                            title="Download full profile"
+                            disabled={downloadingId === dev.id}
+                          >
+                            <Download className="h-4 w-4" />
+                          </button>
                           <button 
-                            onClick={() => handleDeleteDevotee(dev.id)} 
+                            onClick={(e) => { e.stopPropagation(); handleDeleteDevotee(dev.id); }} 
                             className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Devotee List */}
+      {activeSubTab === 'devoteeList' && (
+        <div className="flex flex-col gap-6">
+          <div className="relative z-20 p-6 rounded-3xl glass-panel border border-orange-100/40 dark:border-slate-800 shadow-md flex flex-wrap gap-4 items-end">
+            <div className="flex flex-col gap-1 w-full sm:w-80">
+              <label className="text-[10px] font-bold text-slate-500 uppercase">Search devotees</label>
+              <input
+                type="text"
+                value={listSearch}
+                onChange={e => setListSearch(e.target.value)}
+                placeholder="Name, BACE ID, phone, or email"
+                className="h-9 w-full p-2 border rounded-xl bg-white/80 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-100 placeholder:text-slate-400"
+              />
+            </div>
+            <div className="relative flex flex-col gap-1 w-full sm:w-60" ref={listSortMenuRef}>
+              <label className="text-[10px] font-bold text-slate-500 uppercase">Sort by</label>
+              <button
+                type="button"
+                onClick={() => setListSortMenuOpen(open => !open)}
+                aria-expanded={listSortMenuOpen}
+                aria-haspopup="listbox"
+                className={`h-9 w-full px-3 border rounded-xl text-xs font-semibold flex items-center justify-between gap-2 transition-colors ${
+                  listSortMenuOpen
+                    ? 'border-saffron-500 bg-orange-50 text-saffron-800 dark:border-saffron-500 dark:bg-slate-800 dark:text-saffron-200'
+                    : 'border-slate-200 bg-white/80 text-slate-700 hover:bg-orange-50/70 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-100 dark:hover:bg-slate-800/70'
+                }`}
+              >
+                <span className="truncate">{listSortOptions.find(option => option.value === listSortField)?.label || 'Name'}</span>
+                <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform ${listSortMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {listSortMenuOpen && (
+                <div
+                  role="listbox"
+                  className="absolute left-0 top-full z-50 mt-2 w-full min-w-[210px] overflow-hidden rounded-xl border border-orange-100 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+                >
+                  {listSortOptions.map(option => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="option"
+                      aria-selected={listSortField === option.value}
+                      onClick={() => {
+                        if (listSortField !== option.value) {
+                          setListSortField(option.value);
+                          setListSortOrder('asc');
+                        }
+                        setListSortMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center px-3 py-2.5 text-left text-xs font-bold whitespace-nowrap transition-colors ${
+                        listSortField === option.value
+                          ? 'bg-saffron-600 text-white'
+                          : 'text-slate-700 hover:bg-orange-50 dark:text-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-[10px] font-bold text-slate-500 uppercase">Order</label>
+              <button
+                type="button"
+                onClick={() => setListSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
+                className="h-9 flex items-center justify-center gap-1.5 px-3 border rounded-xl border-slate-200 bg-white/80 hover:bg-orange-50/70 dark:border-slate-800 dark:bg-slate-900/40 dark:hover:bg-slate-800/70 text-xs font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap transition-colors"
+              >
+                {listSortOrder === 'asc' ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />}
+                {listSortOrder === 'asc' ? 'Ascending' : 'Descending'}
+              </button>
+            </div>
+            <p className="text-xs text-slate-400 sm:ml-auto">Showing {devoteeContactList.length} of {devotees.length} devotees</p>
+          </div>
+
+          <div className="p-6 rounded-3xl glass-panel border border-orange-100/40 dark:border-slate-800 shadow-md">
+            {devoteeContactList.length === 0 ? (
+              <p className="text-sm text-slate-400 italic py-6 text-center">No devotees matching search query.</p>
+            ) : (
+              <div className="overflow-x-auto w-full">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-orange-100/20 dark:border-slate-800 text-slate-400 text-xs font-bold uppercase tracking-wider">
+                      <th className="pb-3">Photo</th>
+                      <th className="pb-3 cursor-pointer select-none" onClick={() => toggleListSort('name')}>
+                        <span className="flex items-center">Name <ListSortIcon field="name" /></span>
+                      </th>
+                      <th className="pb-3 cursor-pointer select-none" onClick={() => toggleListSort('devoteeId')}>
+                        <span className="flex items-center">BACE ID <ListSortIcon field="devoteeId" /></span>
+                      </th>
+                      <th className="pb-3 cursor-pointer select-none" onClick={() => toggleListSort('mobile')}>
+                        <span className="flex items-center">Phone No <ListSortIcon field="mobile" /></span>
+                      </th>
+                      <th className="pb-3 cursor-pointer select-none" onClick={() => toggleListSort('email')}>
+                        <span className="flex items-center">Email ID <ListSortIcon field="email" /></span>
+                      </th>
+                      <th className="pb-3 cursor-pointer select-none" onClick={() => toggleListSort('dob')}>
+                        <span className="flex items-center">DOB <ListSortIcon field="dob" /></span>
+                      </th>
+                      <th className="pb-3 cursor-pointer select-none" onClick={() => toggleListSort('dateJoined')}>
+                        <span className="flex items-center">Date of Joining BACE <ListSortIcon field="dateJoined" /></span>
+                      </th>
+                      <th className="pb-3 text-right">Profile</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {devoteeContactList.map(dev => (
+                      <tr key={dev.id} className="border-b border-orange-50/10 dark:border-slate-800/40 hover:bg-orange-50/10 dark:hover:bg-slate-900/10">
+                        <td className="py-3">
+                          <img
+                            src={dev.photographUrl && String(dev.photographUrl).startsWith('http') ? dev.photographUrl : `${API_BASE}${dev.photographUrl || ''}?token=${token}`}
+                            alt={dev.user?.name || 'Devotee'}
+                            className="h-10 w-10 rounded-full object-cover border border-orange-100 dark:border-slate-700"
+                            onError={e => { e.target.src = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=60'; }}
+                          />
+                        </td>
+                        <td className="py-3 font-semibold text-slate-800 dark:text-white">{dev.user?.name || '-'}</td>
+                        <td className="py-3 font-bold text-saffron-700 dark:text-saffron-400 text-xs">{dev.devoteeId}</td>
+                        <td className="py-3 text-slate-600 dark:text-slate-300 text-xs">{dev.user?.mobile || '-'}</td>
+                        <td className="py-3 text-slate-600 dark:text-slate-300 text-xs">{dev.user?.email || '-'}</td>
+                        <td className="py-3 text-slate-500 text-xs">{formatListDate(dev.dob)}</td>
+                        <td className="py-3 text-slate-500 text-xs">{formatListDate(dev.dateJoined)}</td>
+                        <td className="py-3 text-right">
+                          <div className="flex justify-end gap-1.5">
+                            <button
+                              onClick={() => setSelectedDevoteeId(dev.id)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-saffron-600 hover:bg-orange-50 dark:hover:bg-saffron-950/20 transition-colors"
+                              title="View full profile"
+                            >
+                              <Eye className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={(e) => handleDownloadProfile(dev, e)}
+                              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-saffron-600 hover:bg-saffron-700 text-white text-[10px] font-bold disabled:opacity-50"
+                              disabled={downloadingId === dev.id}
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                              {downloadingId === dev.id ? 'Downloading' : 'Download'}
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -685,9 +1007,8 @@ export default function AdminDashboard() {
           ) : !rentOverview ? (
             <p className="text-sm text-slate-400 italic py-6 text-center">Failed to load rent overview.</p>
           ) : (() => {
-            const selected = rentOverview.monthly.find(m => m.year === rentYear && m.month === rentMonth);
-            const collected = selected?.totalCollected || 0;
-            const paidCount = selected?.paidCount || 0;
+            const collected = rentOverview.selectedCollected || 0;
+            const paidCount = rentOverview.selectedPaidCount || 0;
             const photoSrc = (url) => url && url.startsWith('http') ? url : (url ? `${API_BASE}${url}?token=${token}` : 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=60');
             const DevoteeRow = ({ d, paid }) => (
               <button
@@ -697,7 +1018,7 @@ export default function AdminDashboard() {
                 <img src={photoSrc(d.photographUrl)} alt="" className="h-8 w-8 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0" />
                 <div className="flex flex-col flex-1 min-w-0">
                   <span className="text-sm font-bold text-slate-800 dark:text-white truncate">{d.name}</span>
-                  <span className="text-[10px] text-slate-400">{d.devoteeId}{paid && d.remarks ? ` Ã¢â‚¬Â¢ ${d.remarks}` : ''}</span>
+                  <span className="text-[10px] text-slate-400">{d.devoteeId}{paid && d.remarks ? ` | ${d.remarks}` : ''}</span>
                 </div>
                 <div className="flex flex-col items-end shrink-0">
                   {paid ? (
@@ -1103,7 +1424,7 @@ export default function AdminDashboard() {
                       <>
                         <div className="flex flex-col">
                           <span className="font-bold text-sm text-slate-700 dark:text-slate-200">{bt.bookName}</span>
-                          <span className="text-[10px] text-slate-400">Total: {bt.totalMarks} Ã‚Â· Passing: {bt.passingMarks} Ã‚Â· Scored: {bt.scoresCount ?? 0}</span>
+                          <span className="text-[10px] text-slate-400">Total: {bt.totalMarks} | Passing: {bt.passingMarks} | Scored: {bt.scoresCount ?? 0}</span>
                         </div>
                         <div className="flex items-center gap-1">
                           <button
@@ -1152,11 +1473,11 @@ export default function AdminDashboard() {
             <div className="p-6 rounded-3xl glass-panel border border-orange-100/40 dark:border-slate-800 shadow-md flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="font-bold text-sm text-slate-800 dark:text-white">Grade All Devotees Ã¢â‚¬â€ {bulkBookTest.bookName}</h3>
-                  <p className="text-xs text-slate-400">Out of {bulkBookTest.totalMarks} Ã‚Â· Passing: {bulkBookTest.passingMarks}</p>
+                  <h3 className="font-bold text-sm text-slate-800 dark:text-white">Grade All Devotees - {bulkBookTest.bookName}</h3>
+                  <p className="text-xs text-slate-400">Out of {bulkBookTest.totalMarks} | Passing: {bulkBookTest.passingMarks}</p>
                 </div>
                 <button onClick={() => setBulkBookTest(null)} className="text-[10px] font-bold text-slate-500 hover:text-red-500 px-2 py-1 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors">
-                  Ã¢Å“â€¢ Close
+                  Close
                 </button>
               </div>
 
@@ -1203,13 +1524,13 @@ export default function AdminDashboard() {
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-sm text-slate-800 dark:text-white">Birthday Calendar</h3>
             <div className="flex items-center gap-2">
-              <button onClick={() => setBirthdayCalMonth(m => m <= 1 ? 12 : m - 1)} className="p-1.5 rounded-lg hover:bg-orange-50 dark:hover:bg-slate-800 text-slate-500 transition-colors text-sm font-bold">&lt;</button>
+              <button onClick={() => setBirthdayCalMonth(m => m <= 1 ? 12 : m - 1)} className="p-1.5 rounded-lg hover:bg-orange-50 dark:hover:bg-slate-800 text-slate-500 transition-colors" aria-label="Previous month"><ChevronLeft className="h-4 w-4" /></button>
               <select value={birthdayCalMonth} onChange={e => setBirthdayCalMonth(parseInt(e.target.value))} className="p-2 border rounded-xl bg-transparent border-slate-200 dark:border-slate-800 text-xs font-bold dark:text-white">
                 {['January','February','March','April','May','June','July','August','September','October','November','December'].map((name, i) => (
                   <option key={i+1} value={i+1}>{name}</option>
                 ))}
               </select>
-              <button onClick={() => setBirthdayCalMonth(m => m >= 12 ? 1 : m + 1)} className="p-1.5 rounded-lg hover:bg-orange-50 dark:hover:bg-slate-800 text-slate-500 transition-colors text-sm font-bold">&gt;</button>
+              <button onClick={() => setBirthdayCalMonth(m => m >= 12 ? 1 : m + 1)} className="p-1.5 rounded-lg hover:bg-orange-50 dark:hover:bg-slate-800 text-slate-500 transition-colors" aria-label="Next month"><ChevronRight className="h-4 w-4" /></button>
             </div>
           </div>
 

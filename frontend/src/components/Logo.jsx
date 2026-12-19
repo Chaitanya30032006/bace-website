@@ -16,7 +16,7 @@ export default function Logo({ className = 'h-[72px] w-[72px]', showText = true,
             MAYAPUR BACE
           </span>
           <span className={`text-[9px] uppercase font-semibold tracking-wider leading-tight ${dark ? 'text-slate-400' : 'text-slate-500 dark:text-slate-400'}`}>
-            Bridge • Advance • Connect • Empower
+            Bridge | Advance | Connect | Empower
           </span>
         </div>
       )}

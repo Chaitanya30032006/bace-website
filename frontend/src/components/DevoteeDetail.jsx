@@ -2,9 +2,10 @@ import React from 'react';
 const { useState, useEffect } = React;
 import {
   X, User, Briefcase, MapPin, Users, GraduationCap,
-  Heart, Award, BookOpen, ClipboardList, Activity, IndianRupee
+  Heart, Award, BookOpen, ClipboardList, Activity, IndianRupee, Download
 } from 'lucide-react';
 import { API_BASE, apiUrl } from '../config/api';
+import { downloadDevoteeProfile } from '../lib/downloadProfile';
 
 const DEFAULT_AVATAR = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=60';
 
@@ -16,14 +17,14 @@ const getPhotoUrl = (url) => {
 };
 
 const formatDate = (val) => {
-  if (!val) return '—';
+  if (!val) return '-';
   return new Date(val).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 };
 
 const Field = ({ label, value }) => (
   <div className="flex flex-col gap-0.5">
     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{label}</span>
-    <span className="text-sm text-slate-800 dark:text-slate-200 font-medium">{value || '—'}</span>
+    <span className="text-sm text-slate-800 dark:text-slate-200 font-medium">{value || '-'}</span>
   </div>
 );
 
@@ -119,7 +120,7 @@ function BookTestMarksSection({ profileId, token, isAdmin }) {
 
       {/* Add score form */}
       {bookTests.length === 0 ? (
-        <p className="text-xs text-slate-400 italic mb-3">No book tests have been defined yet. Create one from Admin Panel → Book Tests.</p>
+        <p className="text-xs text-slate-400 italic mb-3">No book tests have been defined yet. Create one from Admin Panel, Book Tests.</p>
       ) : (
         <form onSubmit={handleAdd} className="flex flex-wrap items-center gap-2 mb-3">
           <select
@@ -168,9 +169,9 @@ function BookTestMarksSection({ profileId, token, isAdmin }) {
             <tbody>
               {scores.map((s) => (
                 <tr key={s.id} className="border-b border-slate-100 dark:border-slate-800/40">
-                  <td className="py-2 text-slate-700 dark:text-slate-300">{s.bookTest?.bookName || '—'}</td>
+                  <td className="py-2 text-slate-700 dark:text-slate-300">{s.bookTest?.bookName || '-'}</td>
                   <td className="py-2 text-slate-600 dark:text-slate-400">
-                    {s.bookTest?.totalMarks || '—'}
+                    {s.bookTest?.totalMarks || '-'}
                     {s.bookTest?.passingMarks != null && (
                       <span className="ml-1 text-[9px] text-slate-400">(pass: {s.bookTest.passingMarks})</span>
                     )}
@@ -190,7 +191,7 @@ function BookTestMarksSection({ profileId, token, isAdmin }) {
                     )}
                   </td>
                   <td className="py-2 text-slate-500">
-                    {s.bookTest?.totalMarks ? `${Math.round((s.marksObtained / s.bookTest.totalMarks) * 100)}%` : '—'}
+                    {s.bookTest?.totalMarks ? `${Math.round((s.marksObtained / s.bookTest.totalMarks) * 100)}%` : '-'}
                   </td>
                   <td className="py-2">
                     {s.bookTest?.totalMarks ? (
@@ -201,7 +202,7 @@ function BookTestMarksSection({ profileId, token, isAdmin }) {
                       }`}>
                         {s.marksObtained >= (s.bookTest.passingMarks ?? Math.ceil(s.bookTest.totalMarks * 0.5)) ? 'Pass' : 'Fail'}
                       </span>
-                    ) : '—'}
+                    ) : '-'}
                   </td>
                   {isAdmin && (
                   <td className="py-2">
@@ -252,7 +253,7 @@ function MultiSelectRow({ label, options, selected, onUpdate, color = 'blue' }) 
             onClick={() => setOpen(!open)}
             className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
           >
-            {open ? '✕ Close' : `+ Edit`}
+            {open ? 'Close' : 'Edit'}
           </button>
         </div>
         {/* Dropdown checklist */}
@@ -294,6 +295,7 @@ export default function DevoteeDetail({ profileId, onClose }) {
   const [serviceRoles, setServiceRoles] = useState([]);
   const [memberGroupOptions, setMemberGroupOptions] = useState([]);
   const [subMemberGroupOptions, setSubMemberGroupOptions] = useState([]);
+  const [downloading, setDownloading] = useState(false);
 
   const fetchPayments = async (id) => {
     try {
@@ -424,13 +426,13 @@ export default function DevoteeDetail({ profileId, onClose }) {
             <h2 className="text-lg font-extrabold text-slate-900 dark:text-white truncate">{u.name}</h2>
             <div className="flex items-center gap-3 text-xs text-slate-500 mt-0.5">
               <span className="font-bold text-saffron-700 dark:text-saffron-400">{p.devoteeId}</span>
-              <span>•</span>
+              <span>|</span>
               <span>{u.email}</span>
-              <span>•</span>
+              <span>|</span>
               <span>{u.mobile}</span>
               {(p.serviceRoles || []).length > 0 && (
                 <>
-                  <span>•</span>
+                  <span>|</span>
                   <span className="font-bold text-violet-600 dark:text-violet-400">{p.serviceRoles.join(', ')}</span>
                 </>
               )}
@@ -464,6 +466,23 @@ export default function DevoteeDetail({ profileId, onClose }) {
             {(u.role?.name === 'Admin' || u.role === 'Admin') ? 'Remove Admin' : 'Make Admin'}
           </button>
           )}
+          <button
+            onClick={async () => {
+              try {
+                setDownloading(true);
+                await downloadDevoteeProfile(profileId, `${p.devoteeId || 'devotee'}-profile`);
+              } catch (err) {
+                alert(err.message || 'Failed to download profile');
+              } finally {
+                setDownloading(false);
+              }
+            }}
+            disabled={downloading}
+            className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-200 transition-colors disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            {downloading ? 'Downloading...' : 'Download Profile'}
+          </button>
           <button
             onClick={() => { window.open(`/dashboard?editProfile=${profileId}`, '_blank'); }}
             className="px-3 py-1.5 rounded-lg text-[10px] font-bold bg-saffron-100 dark:bg-saffron-900/30 text-saffron-700 dark:text-saffron-300 hover:bg-saffron-200 transition-colors"
@@ -536,7 +555,7 @@ export default function DevoteeDetail({ profileId, onClose }) {
                     const hasAccountant = (u.additionalRoles || []).includes('Accountant');
                     return hasAccountant ? (
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300">✓ Accountant</span>
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300">Accountant</span>
                         <button
                           onClick={async () => {
                             if (!confirm('Remove Accountant permission from this user? They will lose access to edit payment records.')) return;
@@ -577,7 +596,7 @@ export default function DevoteeDetail({ profileId, onClose }) {
                   })()}
                 </div>
 
-                {/* Row 2: Member Groups — dropdown checklist */}
+                {/* Row 2: Member Groups - dropdown checklist */}
                 <MultiSelectRow
                   label="Groups"
                   options={memberGroupOptions.map(g => ({ key: g.name, label: g.name }))}
@@ -597,7 +616,7 @@ export default function DevoteeDetail({ profileId, onClose }) {
                   color="blue"
                 />
 
-                {/* Row 2b: Sub Member Groups — dropdown checklist */}
+                {/* Row 2b: Sub Member Groups - dropdown checklist */}
                 <MultiSelectRow
                   label="Sub Groups"
                   options={subMemberGroupOptions.map(g => ({ key: g.name, label: g.name }))}
@@ -617,7 +636,7 @@ export default function DevoteeDetail({ profileId, onClose }) {
                   color="violet"
                 />
 
-                {/* Row 3: Service Roles — dropdown checklist */}
+                {/* Row 3: Service Roles - dropdown checklist */}
                 <MultiSelectRow
                   label="Service"
                   options={serviceRoles.map(r => ({ key: r.name, label: r.name }))}
@@ -756,11 +775,11 @@ export default function DevoteeDetail({ profileId, onClose }) {
                   <tbody>
                     {educationRecords.map((e, i) => (
                       <tr key={i} className="border-b border-slate-100 dark:border-slate-800/40">
-                        <td className="py-2 text-slate-700 dark:text-slate-300">{e.qualification || '—'}</td>
-                        <td className="py-2 text-slate-600 dark:text-slate-400">{e.school || '—'}</td>
-                        <td className="py-2 text-slate-600 dark:text-slate-400">{e.college || '—'}</td>
-                        <td className="py-2 text-slate-600 dark:text-slate-400">{e.degree || '—'}</td>
-                        <td className="py-2 text-slate-500">{e.passingYear || '—'}</td>
+                        <td className="py-2 text-slate-700 dark:text-slate-300">{e.qualification || '-'}</td>
+                        <td className="py-2 text-slate-600 dark:text-slate-400">{e.school || '-'}</td>
+                        <td className="py-2 text-slate-600 dark:text-slate-400">{e.college || '-'}</td>
+                        <td className="py-2 text-slate-600 dark:text-slate-400">{e.degree || '-'}</td>
+                        <td className="py-2 text-slate-500">{e.passingYear || '-'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -824,7 +843,7 @@ export default function DevoteeDetail({ profileId, onClose }) {
                     {devotionalCourses.map((c, i) => (
                       <tr key={i} className="border-b border-slate-100 dark:border-slate-800/40">
                         <td className="py-2 text-slate-700 dark:text-slate-300">{c.courseName}</td>
-                        <td className="py-2 text-slate-500">{c.completionYear || '—'}</td>
+                        <td className="py-2 text-slate-500">{c.completionYear || '-'}</td>
                         <td className="py-2">
                           <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${c.status === 'Completed' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
                             {c.status}
@@ -888,7 +907,7 @@ export default function DevoteeDetail({ profileId, onClose }) {
                 }`}>
                   <span className="text-[9px] font-bold uppercase text-slate-500">Deposit</span>
                   <p className={`text-sm font-extrabold ${paymentSummary.depositPaid ? 'text-emerald-600' : 'text-amber-600'}`}>
-                    {paymentSummary.depositPaid ? `✓ ₹${paymentSummary.depositAmount || 0}` : 'Not Paid'}
+                    {paymentSummary.depositPaid ? `Paid: Rs ${paymentSummary.depositAmount || 0}` : 'Not Paid'}
                   </p>
                 </div>
               </div>
@@ -991,7 +1010,7 @@ export default function DevoteeDetail({ profileId, onClose }) {
                             <span className={`text-[10px] font-extrabold ${
                               isFuture ? 'text-slate-400' : isPaid ? 'text-emerald-600' : 'text-rose-600'
                             }`}>
-                              {isFuture ? '—' : isPaid ? '✓ Paid' : '✗ Due'}
+                              {isFuture ? '-' : isPaid ? 'Paid' : 'Due'}
                             </span>
                             {!isFuture && (
                               <>
@@ -1016,8 +1035,8 @@ export default function DevoteeDetail({ profileId, onClose }) {
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
               <Field label="Member ID" value={p.memberId} />
               <Field label="Member Type" value={p.memberType} />
-              <Field label="Member Groups" value={(p.memberGroups || []).join(', ') || '—'} />
-              <Field label="Sub Member Groups" value={(p.subMemberGroups || []).join(', ') || '—'} />
+              <Field label="Member Groups" value={(p.memberGroups || []).join(', ') || '-'} />
+              <Field label="Sub Member Groups" value={(p.subMemberGroups || []).join(', ') || '-'} />
               <Field label="Member Status" value={p.memberStatus} />
               <Field label="Duration Type" value={p.durationType || 'Permanent'} />
               <Field label="Start Date" value={formatDate(p.memberStartDate)} />
