@@ -1,5 +1,5 @@
 const prisma = require('../lib/prisma');
-const { sendBirthdayEmail } = require('./email');
+const { sendBirthdayEmail, isEmailConfigured } = require('./email');
 const { pickQuote } = require('./prabhupadaQuotes');
 
 function getIstDateParts(date = new Date()) {
@@ -27,8 +27,8 @@ function getDobMonthDay(dob) {
 }
 
 async function sendTodaysBirthdayEmails() {
-  if (!process.env.SMTP_EMAIL || !process.env.SMTP_PASSWORD) {
-    console.warn('Birthday emails skipped: SMTP_EMAIL or SMTP_PASSWORD is not configured.');
+  if (!isEmailConfigured()) {
+    console.warn('Birthday emails skipped: email is not configured.');
     return { sent: 0, skipped: 0, failed: 0 };
   }
 

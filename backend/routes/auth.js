@@ -150,6 +150,12 @@ router.post('/forgot-password', authLimiter, async (req, res) => {
     const { email } = req.body;
     if (!email) return res.status(400).json({ message: 'Email is required' });
 
+    const { sendPasswordResetEmail, isEmailConfigured } = require('../utils/email');
+    if (!isEmailConfigured()) {
+      console.error('Forgot password email skipped: email is not configured.');
+      return res.status(500).json({ message: 'Password reset email is not configured on the server.' });
+    }
+
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
       // Don't reveal if user exists
@@ -168,18 +174,15 @@ router.post('/forgot-password', authLimiter, async (req, res) => {
       data: { userId: user.id, token, expiresAt }
     });
 
-    // Send reset email
-    if (process.env.SMTP_EMAIL && process.env.SMTP_PASSWORD) {
-      const { sendPasswordResetEmail } = require('../utils/email');
-      await sendPasswordResetEmail(user.email, token, user.name);
-    }
+    await sendPasswordResetEmail(user.email, token, user.name);
 
     res.status(200).json({
       status: 'success',
       message: 'If an account with that email exists, a password reset link has been sent.'
     });
   } catch (error) {
-    res.status(500).json({ message: 'Failed to process forgot password', error: error.message });
+    console.error('Failed to process forgot password:', error.message);
+    res.status(500).json({ message: 'Failed to send password reset email. Please try again later.' });
   }
 });
 

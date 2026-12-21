@@ -7,7 +7,7 @@ require('dotenv').config();
 
 const prisma = require('./lib/prisma');
 const { repairMissingProfiles } = require('./lib/profileHelpers');
-const { startBirthdayEmailJob } = require('./utils/birthdayEmails');
+const { startBirthdayEmailJob, sendTodaysBirthdayEmails } = require('./utils/birthdayEmails');
 const { apiLimiter } = require('./middleware/rateLimit');
 
 const authRoutes = require('./routes/auth');
@@ -82,6 +82,21 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/gallery', galleryRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/export', exportRoutes);
+
+app.post('/api/cron/birthday-emails', async (req, res) => {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret || req.headers['x-cron-secret'] !== cronSecret) {
+    return res.status(401).json({ message: 'Unauthorized' });
+  }
+
+  try {
+    const result = await sendTodaysBirthdayEmails();
+    res.status(200).json({ status: 'success', data: result });
+  } catch (error) {
+    console.error('Birthday email cron failed:', error.message);
+    res.status(500).json({ message: 'Failed to send birthday emails' });
+  }
+});
 
 app.get('/api/health', async (req, res) => {
   try {

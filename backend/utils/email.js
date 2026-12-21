@@ -1,19 +1,87 @@
 const nodemailer = require('nodemailer');
 
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: process.env.SMTP_EMAIL,
-    pass: process.env.SMTP_PASSWORD // Gmail App Password
+function getSenderEmail() {
+  return process.env.BREVO_SENDER_EMAIL || process.env.SMTP_EMAIL || '';
+}
+
+function isEmailConfigured() {
+  if (process.env.BREVO_API_KEY && getSenderEmail()) return true;
+  return Boolean(process.env.SMTP_EMAIL && process.env.SMTP_PASSWORD);
+}
+
+function getFrontendUrl() {
+  if (process.env.FRONTEND_URL) return process.env.FRONTEND_URL.replace(/\/$/, '');
+  const firstOrigin = (process.env.CORS_ORIGINS || '').split(',').map((value) => value.trim()).find(Boolean);
+  return firstOrigin || 'http://localhost:5173';
+}
+
+function createSmtpTransporter() {
+  return nodemailer.createTransport({
+    host: process.env.SMTP_HOST || 'smtp.gmail.com',
+    port: Number(process.env.SMTP_PORT || 465),
+    secure: String(process.env.SMTP_PORT || 465) === '465',
+    auth: {
+      user: process.env.SMTP_EMAIL,
+      pass: process.env.SMTP_PASSWORD
+    },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000
+  });
+}
+
+async function sendViaBrevo({ toEmail, subject, html }) {
+  const senderEmail = getSenderEmail();
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      accept: 'application/json',
+      'content-type': 'application/json',
+      'api-key': process.env.BREVO_API_KEY
+    },
+    body: JSON.stringify({
+      sender: { name: 'BACE Devotee Portal', email: senderEmail },
+      to: [{ email: toEmail }],
+      subject,
+      htmlContent: html
+    })
+  });
+
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(payload.message || `Brevo email API failed with status ${response.status}`);
   }
-});
+}
 
-async function sendPasswordResetEmail(toEmail, resetToken, userName) {
-  const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/forgot-password?token=${resetToken}`;
-
-  const mailOptions = {
+async function sendViaSmtp({ toEmail, subject, html }) {
+  const transporter = createSmtpTransporter();
+  await transporter.sendMail({
     from: `"BACE Devotee Portal" <${process.env.SMTP_EMAIL}>`,
     to: toEmail,
+    subject,
+    html
+  });
+}
+
+async function sendMail({ toEmail, subject, html }) {
+  if (process.env.BREVO_API_KEY) {
+    await sendViaBrevo({ toEmail, subject, html });
+    return;
+  }
+
+  if (process.env.SMTP_EMAIL && process.env.SMTP_PASSWORD) {
+    await sendViaSmtp({ toEmail, subject, html });
+    return;
+  }
+
+  throw new Error('Email is not configured. Set BREVO_API_KEY or SMTP_EMAIL and SMTP_PASSWORD.');
+}
+
+async function sendPasswordResetEmail(toEmail, resetToken, userName) {
+  const resetUrl = `${getFrontendUrl()}/forgot-password?token=${resetToken}`;
+
+  await sendMail({
+    toEmail,
     subject: 'Password Reset Request - BACE Devotee Portal',
     html: `
       <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto; padding: 24px; border: 1px solid #eee; border-radius: 12px;">
@@ -29,17 +97,14 @@ async function sendPasswordResetEmail(toEmail, resetToken, userName) {
         </p>
       </div>
     `
-  };
-
-  await transporter.sendMail(mailOptions);
+  });
 }
 
 async function sendBirthdayEmail({ toEmail, userName, quote, quoteSource }) {
   const displayName = userName || 'Devotee';
 
-  const mailOptions = {
-    from: `"BACE Devotee Portal" <${process.env.SMTP_EMAIL}>`,
-    to: toEmail,
+  await sendMail({
+    toEmail,
     subject: `Happy Birthday, ${displayName}! Hare Krishna from Mayapur BACE`,
     html: `
       <div style="font-family: Georgia, 'Times New Roman', serif; max-width: 560px; margin: 0 auto; padding: 0; background: #fffaf3; border: 1px solid #f3e0c4; border-radius: 16px; overflow: hidden;">
@@ -71,9 +136,7 @@ async function sendBirthdayEmail({ toEmail, userName, quote, quoteSource }) {
         </div>
       </div>
     `
-  };
-
-  await transporter.sendMail(mailOptions);
+  });
 }
 
-module.exports = { sendPasswordResetEmail, sendBirthdayEmail };
+module.exports = { sendPasswordResetEmail, sendBirthdayEmail, isEmailConfigured };
