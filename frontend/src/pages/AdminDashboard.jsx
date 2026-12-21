@@ -805,7 +805,7 @@ export default function AdminDashboard() {
                           <button
                             onClick={(e) => handleDownloadProfile(dev, e)}
                             className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 transition-colors"
-                            title="Download full profile"
+                            title="Download profile PDF"
                             disabled={downloadingId === dev.id}
                           >
                             <Download className="h-4 w-4" />
@@ -963,7 +963,7 @@ export default function AdminDashboard() {
                               disabled={downloadingId === dev.id}
                             >
                               <Download className="h-3.5 w-3.5" />
-                              {downloadingId === dev.id ? 'Downloading' : 'Download'}
+                              {downloadingId === dev.id ? 'Downloading' : 'Download PDF'}
                             </button>
                           </div>
                         </td>

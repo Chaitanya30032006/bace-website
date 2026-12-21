@@ -481,7 +481,7 @@ export default function DevoteeDetail({ profileId, onClose }) {
             className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-200 transition-colors disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" />
-            {downloading ? 'Downloading...' : 'Download Profile'}
+            {downloading ? 'Downloading...' : 'Download PDF'}
           </button>
           <button
             onClick={() => { window.open(`/dashboard?editProfile=${profileId}`, '_blank'); }}

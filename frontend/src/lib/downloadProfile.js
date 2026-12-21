@@ -14,7 +14,7 @@ export async function downloadDevoteeProfile(profileId, fallbackName = 'devotee-
   const blob = await res.blob();
   const disposition = res.headers.get('Content-Disposition') || '';
   const match = disposition.match(/filename="([^"]+)"/);
-  const filename = match?.[1] || `${fallbackName}.html`;
+  const filename = match?.[1] || `${fallbackName}.pdf`;
   const url = window.URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

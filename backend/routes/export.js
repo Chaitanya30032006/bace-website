@@ -4,7 +4,7 @@ const { Parser } = require('json2csv');
 const prisma = require('../lib/prisma');
 const { authenticate, restrictTo } = require('../middleware/auth');
 const { formatProfileForApi, profileInclude } = require('../lib/profileHelpers');
-const { buildDevoteeProfileHtml } = require('../utils/profileExport');
+const { buildDevoteeProfilePdf } = require('../utils/profilePdf');
 
 router.get('/devotees/export', authenticate, restrictTo('Admin'), async (req, res) => {
   try {
@@ -78,16 +78,16 @@ router.get('/devotees/:id/profile', authenticate, async (req, res) => {
       return res.status(403).json({ message: 'You can only download your own profile.' });
     }
 
-    const html = await buildDevoteeProfileHtml(profile, {
+    const pdf = await buildDevoteeProfilePdf(profile, {
       payments: profile.monthlyPayments || [],
       leaves: profile.leaveRequests || []
     });
 
     const safeName = (profile.user?.name || 'devotee').replace(/[^a-z0-9-_]+/gi, '-');
-    const filename = `${profile.devoteeId}-${safeName}-profile.html`;
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    const filename = `${profile.devoteeId}-${safeName}-profile.pdf`;
+    res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-    res.status(200).send(html);
+    res.status(200).send(pdf);
   } catch (error) {
     res.status(500).json({ message: 'Profile download failed', error: error.message });
   }
